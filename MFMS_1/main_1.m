@@ -1,6 +1,4 @@
-clear;
-clc;
-close all;
+clear; clc; close all;
 
 M = 512;
 ds = 0.5; 
@@ -17,7 +15,6 @@ zamucenje = zeros(16,1);
 tip = strings(16,1);
 
 for f = 1:16
-
     naziv = sprintf('fantom%02d.bmp',f);
     I = double(imread(naziv));
     Is = movmean(I,5,2);
@@ -51,7 +48,6 @@ for f = 1:16
     sigma2(f,1) = std(regija2(:));
 
     if alpha_deg(f) < 1
-
         tip(f,1) = "Ravna";
 
         N = 1;
@@ -59,9 +55,7 @@ for f = 1:16
         alpha = 0;
 
         ESF = I(250,:);
-
     else
-
         tip(f,1) = "Kosa";
 
         dx = ds*abs(k);
@@ -77,7 +71,6 @@ for f = 1:16
         ESF = reshape(redovi,1,[]); %ovo sam ostavio isto 
 
         dx = ds/N;
-
     end
 
     x = (0:length(ESF)-1)*dx*cos(alpha);
@@ -117,13 +110,10 @@ for f = 1:16
     MTF{f} = m;
     W{f} = w;
 
-    %% Cuvanje rezultata
-
 
     %% Prikaz referentnog fantoma
 
     if f == ref
-
         figure;
         imagesc(I);
         colormap gray;
@@ -141,9 +131,7 @@ for f = 1:16
         title('LSF');
         xlabel('x [mm]');
         grid on;
-
     end
-
 end
 
 
@@ -156,12 +144,14 @@ T = table(fantom,tip,alpha_deg,C,sigma1,sigma2,zamucenje);
 
 disp(T);
 
+
 %% Izbor fantoma za poredjenje
 
 poredi(1) = input('Fantom sa drugacijim nagibom: ');
 poredi(2) = input('Fantom sa drugacijim kontrastom: ');
 poredi(3) = input('Fantom sa drugacijim sumom: ');
 poredi(4) = input('Fantom sa drugacijim zamucenjem: ');
+
 
 %% Idealna MTF
 
@@ -171,12 +161,11 @@ w_ideal = linspace(0,max([W{:}]),2000);
 
 m_ideal = ones(size(w_ideal));
 
-m_ideal(2:end) = abs(sin(pi*ds*w_ideal(2:end)) ...
-                  ./(pi*ds*w_ideal(2:end)));
+m_ideal(2:end) = abs(sin(pi*ds*w_ideal(2:end))./(pi*ds*w_ideal(2:end)));
 
 m_ideal = m_ideal/max(m_ideal);
 
-m_ideal = m_ideal .* (m_ideal <= max(m_ideal)/10); % promeni da se izgubi posle 10 odsto
+
 
 %% Prikaz cetiri grafika
 

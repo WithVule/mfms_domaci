@@ -1,3 +1,5 @@
+clear; close all; clc;
+
 R1 = 10; % cm
 R2 = 2.5; % cm
 R3 = 1.2; % cm
@@ -18,7 +20,8 @@ N = input('Unesite broj projekcija: '); % broj projekcija po uglovima od 0 do 18
 theta = linspace(0, 180, N); % niz uglova projekcija
 
 
-% Prikaz funkcije objekta
+%% Prikaz funkcije objekta
+
 x = ((1:k) - k/2) * dx;
 y = ((1:l) - l/2) * dy;
 [X, Y] = meshgrid(x, y);
@@ -33,61 +36,107 @@ xlabel('x [cm]');
 ylabel('y [cm]');
 title('Funkcija objekta');
 
-% Racunanje sinograma
-sinogram = compute_projection(theta, ds, dx, dy, m, R, mu);
 
-% Prikaz sinograma
-s = ((1:m) - m/2) * ds;
-figure;
-imagesc(s, theta, sinogram.');
-set(gca, 'YDir', 'reverse');
-colormap gray;
-colorbar;
-xlabel('s [cm]');
-ylabel('\theta [deg]');
-title('Sinogram');
-axis tight;
-axis square;
+%% Prikaz sinograma, back-projekcije i FBP rekonstrukcija
 
-back_projection = compute_back_projection(sinogram, theta, ds, dx, dy, m);
+plot_processing_pipeline(theta, ds, dx, dy, m, R, mu, x, y);
 
-figure;
-subplot(1, 3, 1);
-imagesc(x, y, back_projection);
-set(gca, 'YDir', 'normal');
-colormap gray;
-colorbar;
-xlabel('x [cm]');
-ylabel('y [cm]');
-title('Back projection');
-axis image;
-axis tight;
-axis square;
 
-% FBP sa ramp i Ram-Lak filtrom
-rec_ramp = fbp(sinogram, theta, ds, dx, dy, m, 'ramp');
-rec_ramlak = fbp(sinogram, theta, ds, dx, dy, m, 'ram-lak');
+%% Prikaz istog, ali sa realnim koefficientima atenuacije za tri materijala (H2O, Bone, Adipose Tissue)
 
-subplot(1, 3, 2);
-imagesc(x, y, rec_ramp);
-set(gca, 'YDir', 'normal');
-axis image;
-colormap gray;
-colorbar;
-xlabel('x [cm]');
-ylabel('y [cm]');
-title('FBP - ramp |\omega|');
+E = linspace(1, 120, 500)';
+E_mean = 60; % keV
 
-subplot(1, 3, 3);
-imagesc(x, y, rec_ramlak);
-set(gca, 'YDir', 'normal');
-axis image;
-colormap gray;
-colorbar;
-xlabel('x [cm]');
-ylabel('y [cm]');
-title('FBP - Ram-Lak');
+% atenuacija (ime, gustina [g/cm^3], data)
+materijali = {
+    'H2O', 1, 'H2O.txt';
+    'Bone, Cortical', 1.920, 'Bone.txt';
+    'Adipose Tissue', 0.950, 'Adipose.txt'
+};
 
+mu_all = zeros(length(E), 3);
+mu_real = [0, 0, 0];
+
+for i = 1:3
+    data_mu = readmatrix(materijali{i,3}, 'NumHeaderLines', 3);
+    Emu_raw = data_mu(:,1) * 1000;
+    mu_rho_raw = data_mu(:,2);
+
+    % K ivica duplikati fix
+    for j = 2:length(Emu_raw)
+        if Emu_raw(j) == Emu_raw(j-1)
+            Emu_raw(j) = Emu_raw(j-1) + eps(Emu_raw(j-1));
+        end
+    end
+
+    mu_rho = interp1(Emu_raw, mu_rho_raw, E, 'linear', 'extrap');
+    mu_all(:,i) = mu_rho * materijali{i,2};
+    mu = mu_all(E_mean, :)';
+end
+
+plot_processing_pipeline(theta, ds, dx, dy, m, R, mu, x, y);
+
+
+%% Funkcija za prikaz sinograma, projekcije unazad i FBP rekonstrukcija
+
+function plot_processing_pipeline(theta, ds, dx, dy, m, R, mu, x, y)
+    sinogram = compute_projection(theta, ds, dx, dy, m, R, mu);
+
+    % Prikaz sinograma
+    s = ((1:m) - m/2) * ds;
+    figure;
+    subplot(2, 2, 1);
+    imagesc(s, theta, sinogram.');
+    set(gca, 'YDir', 'reverse');
+    colormap gray;
+    colorbar;
+    xlabel('s [cm]');
+    ylabel('\theta [deg]');
+    title('Sinogram');
+    axis tight;
+    axis square;
+
+    back_projection = compute_back_projection(sinogram, theta, ds, dx, dy, m);
+
+    subplot(2, 2, 2);
+    imagesc(x, y, back_projection);
+    set(gca, 'YDir', 'normal');
+    colormap gray;
+    colorbar;
+    xlabel('x [cm]');
+    ylabel('y [cm]');
+    title('Back projection');
+    axis image;
+    axis tight;
+    axis square;
+
+    % FBP sa ramp i Ram-Lak filtrom
+    rec_ramp = fbp(sinogram, theta, ds, dx, dy, m, 'ramp');
+    rec_ramlak = fbp(sinogram, theta, ds, dx, dy, m, 'ram-lak');
+
+    subplot(2, 2, 3);
+    imagesc(x, y, rec_ramp);
+    set(gca, 'YDir', 'normal');
+    axis image;
+    colormap gray;
+    colorbar;
+    xlabel('x [cm]');
+    ylabel('y [cm]');
+    title('FBP - ramp |\omega|');
+
+    subplot(2, 2, 4);
+    imagesc(x, y, rec_ramlak);
+    set(gca, 'YDir', 'normal');
+    axis image;
+    colormap gray;
+    colorbar;
+    xlabel('x [cm]');
+    ylabel('y [cm]');
+    title('FBP - Ram-Lak');
+end
+
+
+%% Funkcija za FBP rekonstrukciju
 
 function rec = fbp(sinogram, theta, ds, dx, dy, m, filter)
     Wn = 1/(2*ds); % Nyquist frekvencija
@@ -108,7 +157,10 @@ function rec = fbp(sinogram, theta, ds, dx, dy, m, filter)
     rec = compute_back_projection(filtered, theta, ds, dx, dy, m);
 end
 
-function back_projection = compute_back_projection(sinogram, theta, ds, dx, dy, m)
+
+%% Funkcija za izračunavanje projekcije unazad
+
+function back_projection = compute_back_projection(sinogram, theta, ds, m)
     theta = theta(:).'; % 1 x N
     c = cosd(theta); % 1 x N
     sn = sind(theta); % 1 x N
@@ -145,7 +197,10 @@ function back_projection = compute_back_projection(sinogram, theta, ds, dx, dy, 
     end
 end
 
-function proj = compute_projection(theta, ds, dx, dy, m, R, mu)
+
+%% Funkcija za izračunavanje projekcije
+
+function proj = compute_projection(theta, ds, m, R, mu)
     theta = theta(:).'; % 1 x N
     c = cosd(theta); % 1 x N
     sn = sind(theta); % 1 x N
@@ -165,6 +220,9 @@ function proj = compute_projection(theta, ds, dx, dy, m, R, mu)
     proj = sum(object_function(X, Y, R, mu), 2); % m x 1 x N
     proj = reshape(proj, m, []) .* dt; % m x N
 end
+
+
+%% Funkcija objekta
 
 function val = object_function(x, y, R, mu)
     val = zeros(size(x));
